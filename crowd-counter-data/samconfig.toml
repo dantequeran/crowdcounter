@@ -1,0 +1,14 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "crowd-counter-data"
+resolve_s3 = true
+capabilities = "CAPABILITY_IAM"
+region = "eu-west-3"
+confirm_changeset = true
+s3_prefix = "crowd-counter-data"
+parameter_overrides = "StageName=\"prod\""
+image_repositories = []
+
+[default.global.parameters]
+region = "eu-west-3"

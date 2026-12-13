@@ -1,0 +1,116 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Crowd Counter Data (minimo) - Recepcion de capturas y exportacion a CSV.
+  Un API, una funcion Lambda, un bucket y una tabla.
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireExports
+            Status: Enabled
+            Prefix: exports/
+            ExpirationInDays: 30
+
+  DataTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: captureId, AttributeType: S }
+        - { AttributeName: day, AttributeType: S }
+        - { AttributeName: receivedAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: captureId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: byDay
+          KeySchema:
+            - { AttributeName: day, KeyType: HASH }
+            - { AttributeName: receivedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+
+  DataApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref StageName
+      Auth:
+        ApiKeyRequired: true
+        UsagePlan:
+          CreateUsagePlan: PER_API
+          Throttle: { RateLimit: 10, BurstLimit: 20 }
+          Quota: { Limit: 50000, Period: DAY }
+        # El navegador pregunta antes (OPTIONS) si puede enviar x-api-key: esa consulta va sin clave
+        AddApiKeyRequiredToCorsPreflight: false
+      # CORS: permite que el dashboard (una pagina abierta en el navegador) llame al API
+      Cors:
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type,x-api-key'"
+        AllowOrigin: "'*'"
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+
+  DataFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.13
+      Architectures: [arm64]
+      CodeUri: src/
+      Handler: app.handler
+      Timeout: 29
+      MemorySize: 1024
+      Environment:
+        Variables:
+          TABLE: !Ref DataTable
+          BUCKET: !Ref DataBucket
+          URL_TTL: '3600'
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref DataBucket }
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+      Events:
+        Receive:
+          Type: Api
+          Properties: { RestApiId: !Ref DataApi, Path: /captures, Method: post }
+        Export:
+          Type: Api
+          Properties: { RestApiId: !Ref DataApi, Path: /export, Method: get }
+        Correct:
+          Type: Api
+          Properties: { RestApiId: !Ref DataApi, Path: /corrections, Method: post }
+
+Outputs:
+  ApiBaseUrl:
+    Description: URL base del API. Es el valor de apiBaseUrl en la aplicacion.
+    Value: !Sub "https://${DataApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
+  ApiKeyId:
+    Description: "Valor: aws apigateway get-api-key --include-value --api-key <ApiKeyId> --query value --output text"
+    Value: !Ref DataApiApiKey
+  TableName:
+    Value: !Ref DataTable
+  BucketName:
+    Value: !Ref DataBucket

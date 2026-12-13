@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crowd Counter · Panel de validación</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #eef1f4; --surface: #ffffff; --ink: #17202a; --muted: #5d6b79; --line: #d3dae1;
+    --pre: #0b6bcb;      /* con preproceso */
+    --base: #b4530a;     /* sin preproceso (referencia) */
+    --good: #17794a; --bad: #b3261e; --stage: #10161c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #12171c; --surface: #1b2229; --ink: #e5eaef; --muted: #93a1ae; --line: #2e3842;
+      --pre: #6cb2ff; --base: #f0a35c; --good: #5ed39b; --bad: #ff8a80; --stage: #0a0e12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--pre); outline-offset: 2px; }
+  h1, h2 { margin: 0; font-weight: 650; }
+  h1 { font-size: 1.05rem; }
+  h2 { font-size: .95rem; margin-bottom: 10px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 20px;
+           background: var(--surface); border-bottom: 1px solid var(--line); }
+  .status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .9rem; min-width: 0; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+  .status[data-state="ok"] .dot { background: var(--good); }
+  .status[data-state="err"] .dot { background: var(--bad); }
+  .controls { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .controls label { font-size: .85rem; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  input[type=date], select, .btn { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--pre); border-color: var(--pre); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #0a0e12; } }
+
+  main { padding: 16px 20px 28px; display: grid; gap: 16px; max-width: 1500px; margin: 0 auto; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+  .notice { border-left: 4px solid var(--bad); }
+  .notice p { margin: 0; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .kpi .label { color: var(--muted); font-size: .82rem; }
+  .kpi .value { font-size: 1.7rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: .82rem; color: var(--muted); }
+  .pre { color: var(--pre); } .base { color: var(--base); }
+
+  .two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+  @media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
+
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 620px) { .shots { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  figcaption { font-size: .85rem; margin-bottom: 5px; display: flex; justify-content: space-between; gap: 8px; }
+  figcaption b { font-variant-numeric: tabular-nums; }
+  .frame { position: relative; background: var(--stage); border-radius: 4px; overflow: hidden; line-height: 0;
+           min-height: 120px; display: grid; place-items: center; }
+  .frame img { width: 100%; height: auto; display: block; }
+  .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .frame .none { color: #9aa7b3; line-height: 1.4; padding: 24px; font-size: .88rem; text-align: center; }
+
+  .verdict { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 4px; font-size: .95rem; }
+  .verdict b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  dl.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; margin: 10px 0 0; }
+  dl.metrics div { border-top: 1px solid var(--line); padding-top: 6px; }
+  dt { color: var(--muted); font-size: .8rem; }
+  dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .82rem; color: var(--muted); margin-top: 6px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+  .legend .lp::before { background: var(--pre); border-radius: 50%; }
+  .legend .lb::before { border: 2px solid var(--base); }
+  .legend .ld::before { height: 0; border-top: 2px dashed var(--muted); vertical-align: 4px; }
+
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--surface); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: color-mix(in srgb, var(--pre) 8%, transparent); }
+  tbody tr[aria-selected="true"] { background: color-mix(in srgb, var(--pre) 16%, transparent); }
+  .ok { color: var(--good); } .ko { color: var(--bad); }
+  .empty { color: var(--muted); padding: 18px 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+           padding: 22px; width: min(540px, 92vw); }
+  dialog::backdrop { background: rgba(8, 12, 16, .55); }
+  dialog p { color: var(--muted); font-size: .9rem; margin: 4px 0 14px; }
+  dialog label { display: block; font-size: .9rem; margin-bottom: 12px; }
+  dialog label input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--bg);
+                       border: 1px solid var(--line); border-radius: 6px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .formerr { color: var(--bad); min-height: 1.4em; font-size: .9rem; margin: 0 0 6px; }
+  .csvlinks a { color: var(--pre); margin-right: 14px; }
+  td.acts { white-space: nowrap; }
+  .icon { background: none; border: 1px solid transparent; border-radius: 6px; padding: 4px; line-height: 0; color: var(--muted); }
+  .icon:hover { color: var(--ink); border-color: var(--line); background: var(--surface); }
+  .icon svg { width: 18px; height: 18px; }
+  .mark { color: var(--base); cursor: help; }
+  dialog.viewer { width: min(1200px, 96vw); padding: 16px; }
+  .vhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .vhead h2 { margin: 0; }
+  .vtools { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; font-size: .9rem; }
+  .vtools label { display: flex; align-items: center; gap: 6px; margin: 0; }
+  .vtools input { width: auto; margin: 0; display: inline; padding: 0; }
+  dialog.viewer .frame img { max-height: 74vh; width: auto; max-width: 100%; margin: 0 auto; }
+  dialog.viewer .frame { display: block; text-align: center; }
+  dialog.viewer .frame .inner { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
+  #viewInfo { margin: 10px 0 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Crowd Counter · Panel de validación</h1>
+  <div class="status" id="status" data-state="idle" role="status"><span class="dot" aria-hidden="true"></span><span id="statusText">Sin conexión configurada</span></div>
+  <div class="controls">
+    <label>Desde <input type="date" id="from"></label>
+    <label>Hasta <input type="date" id="to"></label>
+    <label>Modelo
+      <select id="fModel">
+        <option value="all">Ambos</option>
+        <option value="yolo26">YOLO26n</option>
+        <option value="edgesam">EdgeSAM</option>
+      </select>
+    </label>
+    <label>Entorno
+      <select id="fEnv">
+        <option value="all">Ambos</option>
+        <option value="simulation">Simulación</option>
+        <option value="real">Real</option>
+      </select>
+    </label>
+    <label>Actualizar
+      <select id="every">
+        <option value="0">a mano</option>
+        <option value="10" selected>cada 10 s</option>
+        <option value="30">cada 30 s</option>
+        <option value="60">cada minuto</option>
+      </select>
+    </label>
+    <button class="btn" id="refresh" type="button">Actualizar ahora</button>
+    <button class="btn" id="csv" type="button">Exportar CSV</button>
+    <button class="btn" id="openCfg" type="button">Conexión</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel notice" id="notice" hidden><p id="noticeText"></p></section>
+  <section class="panel csvlinks" id="csvPanel" hidden></section>
+
+  <section class="kpis" id="kpis" aria-label="Resumen del periodo"></section>
+
+  <div class="two">
+    <section class="panel" aria-live="polite">
+      <h2 id="capTitle">Captura</h2>
+      <div class="shots">
+        <figure>
+          <figcaption><span class="base">Imagen primaria · sin preproceso</span><b id="baseCount"></b></figcaption>
+          <div class="frame" id="rawFrame"><div class="none">Sin capturas en el periodo</div></div>
+        </figure>
+        <figure>
+          <figcaption><span class="pre">Imagen preprocesada · resultado</span><b id="preCount"></b></figcaption>
+          <div class="frame" id="preFrame"><div class="none">Sin capturas en el periodo</div></div>
+        </figure>
+      </div>
+      <div class="verdict" id="verdict"></div>
+      <dl class="metrics" id="metrics"></dl>
+    </section>
+
+    <section class="panel">
+      <h2>Detectado frente a valor real</h2>
+      <div id="scatter"></div>
+      <div class="legend">
+        <span class="lp">Con preproceso</span><span class="lb">Sin preproceso</span><span class="ld">Ajuste perfecto</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2 id="tableTitle">Capturas</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>Recibida (hora local)</th><th>Modelo</th><th>Entorno</th><th>Detectado</th><th>Real</th><th>Error</th>
+          <th>Sin preproceso</th><th>Pipeline ms</th><th>Modelo ms</th><th>Total ms</th><th>Memoria %</th><th>CPU %</th>
+          <th><span class="sr">Acciones</span></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="empty">No hay capturas con estas fechas y filtros. Envía una desde la aplicación y aparecerá aquí.</p>
+  </section>
+</main>
+
+<dialog id="cfg">
+  <form method="dialog" id="cfgForm">
+    <h2>Conexión con el API</h2>
+    <p>Usa la URL y la API key del despliegue. Se guardan solo en este navegador.</p>
+    <label>URL del API
+      <input id="fApi" type="url" required placeholder="https://xxxx.execute-api.eu-west-3.amazonaws.com/prod">
+    </label>
+    <label>API key
+      <input id="fKey" type="password" required autocomplete="off">
+    </label>
+    <p class="formerr" id="cfgErr"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="cfgCancel">Cancelar</button>
+      <button class="btn primary" type="submit">Guardar y conectar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="edit">
+  <form method="dialog" id="editForm">
+    <h2>Corregir el valor real</h2>
+    <p id="editInfo"></p>
+    <label>Número real de personas
+      <input id="editValue" type="number" min="0" max="9999" step="1" required inputmode="numeric">
+    </label>
+    <p class="formerr" id="editErr"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="editCancel">Cancelar</button>
+      <button class="btn primary" type="submit" id="editSave">Guardar valor real</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="viewer" class="viewer">
+  <div class="vhead">
+    <h2 id="viewTitle">Imagen de la captura</h2>
+    <button class="btn" type="button" id="viewClose">Cerrar</button>
+  </div>
+  <div class="vtools">
+    <label><input type="radio" name="vkind" value="raw" checked> Imagen real (primaria)</label>
+    <label><input type="radio" name="vkind" value="pre"> Imagen preprocesada</label>
+    <label><input type="checkbox" id="vBoxes"> Mostrar las cajas detectadas</label>
+  </div>
+  <div class="frame" id="viewFrame"></div>
+  <p class="status" id="viewInfo"></p>
+</dialog>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const STORE = 'crowdcounter.panel';
+  const NS = 'http://www.w3.org/2000/svg';
+  let cfg = { api: '', key: '' };
+  let data = null, selected = null, followLatest = true, timer = null, loading = false;
+
+  // ---------- utilidades
+  const el = (tag, attrs, text) => {
+    const e = document.createElement(tag);
+    for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const num = (v, d = 1) => (typeof v === 'number' && isFinite(v))
+    ? v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+  const int = v => (typeof v === 'number' && isFinite(v)) ? String(v) : '–';
+  const signed = v => (typeof v === 'number') ? (v > 0 ? '+' + v : String(v)) : '–';
+  const todayUtc = () => new Date().toISOString().slice(0, 10);
+  const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const envName = c => ({ simulation: 'simulación', real: 'real' })[c.environmentName]
+    || ((c.environment && c.environment.kind === 'simulation') ? 'simulación' : (c.environment && c.environment.kind === 'device') ? 'real' : '–');
+  const ICONS = {
+    edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+    image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5a1 1 0 1 0 0-.01',
+  };
+  function iconButton(kind, label, onClick) {
+    const b = el('button', { class: 'icon', type: 'button', title: label, 'aria-label': label });
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(NS, 'path'); path.setAttribute('d', ICONS[kind]); svg.append(path);
+    b.append(svg);
+    b.addEventListener('click', ev => { ev.stopPropagation(); onClick(); });
+    b.addEventListener('keydown', ev => ev.stopPropagation());
+    return b;
+  }
+  const localTime = iso => { const d = new Date(iso); return isNaN(d) ? '–' : d.toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'medium' }); };
+
+  function loadCfg() {
+    try { Object.assign(cfg, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) { /* sin almacenamiento */ }
+    const q = new URLSearchParams(location.search);
+    if (q.get('api')) cfg.api = q.get('api');
+    if (q.get('key')) cfg.key = q.get('key');
+  }
+  function saveCfg() { try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch (e) { /* sin almacenamiento */ } }
+  function setStatus(state, text) { $('status').dataset.state = state; $('statusText').textContent = text; }
+  function notice(text) { $('notice').hidden = !text; $('noticeText').textContent = text || ''; }
+
+  // ---------- llamadas al API
+  const NEEDS_UPDATE = 'El backend desplegado no tiene esta función. Copia template.yaml y src/ de «backend-actualizado» y repite «sam build» y «sam deploy» (ver LEEME).';
+
+  async function request(path, params, body) {
+    let url = cfg.api.replace(/\/+$/, '') + path;
+    if (params) url += '?' + new URLSearchParams(params);
+    const opts = { headers: { 'x-api-key': cfg.key } };
+    if (body !== undefined) { opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch(url, opts); }
+    catch (e) {
+      throw new Error('No se pudo conectar con el API. Revisa la URL. Si el API responde desde la terminal pero no aquí, ' +
+                      'falta desplegar la actualización del backend que permite el acceso desde el navegador (ver LEEME).');
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* respuesta sin JSON */ }
+    if (res.status === 403 && data && /Missing Authentication Token/i.test(data.message || '')) throw new Error(NEEDS_UPDATE);
+    if (res.status === 403) throw new Error('El API rechaza la clave (403). Revisa la API key en «Conexión».');
+    if (!res.ok) throw new Error((data && (data.error || data.message)) || ('El API respondió con el código ' + res.status + '.'));
+    return data;
+  }
+  const call = params => request('/export', params);
+  const filters = () => ({ model: $('fModel').value, environment: $('fEnv').value });
+  const filtered = () => $('fModel').value !== 'all' || $('fEnv').value !== 'all';
+
+  async function refresh() {
+    if (loading) return;
+    if (!cfg.api || !cfg.key) { setStatus('idle', 'Sin conexión configurada'); return; }
+    const from = $('from').value, to = $('to').value;
+    if (!from || !to || to < from) { notice('Revisa las fechas: «Hasta» no puede ser anterior a «Desde».'); return; }
+    loading = true;
+    setStatus($('status').dataset.state, 'Actualizando…');
+    try {
+      const body = await call({ from, to, format: 'json', limit: 200, ...filters() });
+      if (!body || !Array.isArray(body.captures)) {
+        throw new Error('El API no devuelve las capturas en el formato del panel. Falta desplegar la actualización del backend (ver LEEME).');
+      }
+      data = body;
+      // un backend antiguo ignora los filtros sin avisar
+      notice(filtered() && body.captures.length && body.captures[0].modelName === undefined
+        ? 'Los filtros de modelo y entorno no se están aplicando. ' + NEEDS_UPDATE : '');
+      setStatus('ok', 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES'));
+      render();
+    } catch (e) {
+      setStatus('err', 'Error');
+      notice(e.message);
+    } finally { loading = false; }
+  }
+
+  function schedule() {
+    clearInterval(timer);
+    const s = Number($('every').value);
+    if (s > 0) timer = setInterval(() => { if (!document.hidden) refresh(); }, s * 1000);
+  }
+
+  // ---------- pintado
+  function kpi(label, value, sub, cls) {
+    const k = el('div', { class: 'kpi' });
+    k.append(el('div', { class: 'label' }, label), el('div', { class: 'value ' + (cls || '') }, value));
+    if (sub) k.append(el('div', { class: 'sub' }, sub));
+    return k;
+  }
+
+  function renderKpis() {
+    const s = data.summary, fp = s.fit.withPreprocessing, fb = s.fit.withoutPreprocessing, m = s.metrics || {};
+    const box = $('kpis'); box.replaceChildren();
+    box.append(kpi('Capturas', int(s.captures), int(s.withRealCount) + ' con valor real'));
+    box.append(kpi('Error medio (MAE)', fp ? num(fp.mae, 2) : '–',
+      fb ? 'sin preproceso: ' + num(fb.mae, 2) : 'personas por captura', 'pre'));
+    box.append(kpi('Sesgo', fp ? (fp.bias > 0 ? '+' : '') + num(fp.bias, 2) : '–',
+      fp ? (fp.bias > 0 ? 'cuenta de más' : fp.bias < 0 ? 'cuenta de menos' : 'sin sesgo') : ''));
+    box.append(kpi('Aciertos exactos', fp ? num(fp.exactRate * 100, 0) + ' %' : '–',
+      fp ? 'con ±1: ' + num(fp.within1Rate * 100, 0) + ' %' : ''));
+    const e = s.preprocessingEffect;
+    box.append(kpi('Efecto del preproceso', e ? e.improved + ' / ' + e.equal + ' / ' + e.worsened : '–',
+      'mejora / igual / empeora'));
+    box.append(kpi('Tiempo total medio', m.totalMs ? num(m.totalMs.mean, 0) + ' ms' : '–',
+      m.totalMs ? 'p95: ' + num(m.totalMs.p95, 0) + ' ms' : ''));
+  }
+
+  function drawBoxes(canvas, img, dets, color) {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    canvas.width = w; canvas.height = h;
+    const g = canvas.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = color;
+    g.lineWidth = Math.max(1, Math.round(w / 260));
+    for (const d of (dets || [])) g.strokeRect(d.x * w, d.y * h, d.w * w, d.h * h);
+  }
+
+  function showImage(frameId, url, dets, color, alt, missing) {
+    const frame = $(frameId); frame.replaceChildren();
+    if (!url) { frame.append(el('div', { class: 'none' }, missing)); return; }
+    const img = el('img', { alt }), canvas = el('canvas', { 'aria-hidden': 'true' });
+    img.addEventListener('load', () => drawBoxes(canvas, img, dets, color));
+    img.addEventListener('error', () => {
+      frame.replaceChildren(el('div', { class: 'none' }, 'El enlace de la imagen ha caducado. Pulsa «Actualizar ahora».'));
+    });
+    frame.append(img, canvas);
+    img.src = url;
+  }
+
+  let shownKey = null;
+  function captureKey() {
+    const c = data.captures.find(x => x.captureId === selected);
+    return c ? c.captureId + '|' + JSON.stringify(c.groundTruth || null) : '';
+  }
+  function renderCapture() {
+    shownKey = captureKey();
+    const c = data.captures.find(x => x.captureId === selected);
+    if (!c) {
+      $('capTitle').textContent = 'Captura';
+      $('baseCount').textContent = ''; $('preCount').textContent = '';
+      for (const id of ['rawFrame', 'preFrame']) $(id).replaceChildren(el('div', { class: 'none' }, 'Sin capturas en el periodo'));
+      $('verdict').replaceChildren(); $('metrics').replaceChildren();
+      return;
+    }
+    const latest = data.captures[0] && data.captures[0].captureId === c.captureId;
+    $('capTitle').textContent = (latest ? 'Última captura · ' : 'Captura seleccionada · ') + localTime(c.receivedAt);
+    const hasPre = !!c.processedImageUrl;
+    $('baseCount').textContent = c.baseline ? c.baseline.personCount + ' detectadas' : (hasPre ? '' : c.personCount + ' detectadas');
+    $('preCount').textContent = hasPre ? c.personCount + ' detectadas' : '';
+    showImage('rawFrame', c.imageUrl, c.baseline ? c.baseline.detections : (hasPre ? [] : c.detections), cssVar('--base'),
+      'Imagen primaria de la captura', 'Imagen no disponible');
+    showImage('preFrame', c.processedImageUrl, c.detections, cssVar('--pre'),
+      'Imagen preprocesada con ' + c.personCount + ' personas detectadas', 'Esta captura no lleva imagen preprocesada');
+
+    const real = c.groundTruth ? c.groundTruth.value : null, v = $('verdict'); v.replaceChildren();
+    const item = (label, value, cls) => { const s = el('span'); s.append(label + ' ', el('b', cls ? { class: cls } : {}, value)); return s; };
+    v.append(item('Detectado', int(c.personCount), 'pre'));
+    v.append(item('Valor real', real == null ? 'sin dato' : int(real)));
+    if (c.countError) v.append(item('Error', signed(c.countError.signedError), c.countError.absError === 0 ? 'ok' : 'ko'));
+    if (c.baselineError) v.append(item('Error sin preproceso', signed(c.baselineError.signedError), 'base'));
+    if (c.groundTruth && c.groundTruth.method && c.groundTruth.method !== 'none') {
+      const g = c.groundTruth;
+      v.append(item('Origen del valor real', { simulation: 'simulación', manual: 'manual', voice: 'voz', corrected: 'corregido en el panel' }[g.method] || g.method));
+      if (g.method === 'corrected') v.append(item('Valor original', g.originalValue == null ? 'sin dato' : int(g.originalValue)));
+    }
+
+    const m = c.metrics || {}, p = c.preprocessing || {}, dl = $('metrics'); dl.replaceChildren();
+    const add = (t, d) => { const w = el('div'); w.append(el('dt', {}, t), el('dd', {}, d)); dl.append(w); };
+    add('Tiempo del pipeline', num(m.pipelineMs) + ' ms');
+    add('Tiempo del modelo', num(m.modelMs) + ' ms');
+    add('Tiempo total', num(m.totalMs) + ' ms');
+    add('Memoria utilizada', num(m.memoryUsedPct, 2) + ' %');
+    add('Capacidad de proceso', num(m.cpuUsedPct) + ' %' + (m.cpuCores ? ' de ' + m.cpuCores + ' núcleos' : ''));
+    add('Gamma aplicada', p.applied ? num(p.gamma, 3) : 'sin preproceso');
+    add('Modelo', c.model || '–');
+    add('Entorno', envName(c));
+  }
+
+  function renderScatter() {
+    const pts = data.captures.filter(c => c.groundTruth && typeof c.groundTruth.value === 'number');
+    const box = $('scatter'); box.replaceChildren();
+    if (!pts.length) { box.append(el('p', { class: 'empty' }, 'Hacen falta capturas con valor real.')); return; }
+    const W = 420, H = 330, L = 44, R = 12, T = 12, B = 40;
+    const max = Math.max(4, ...pts.map(c => Math.max(c.groundTruth.value, c.personCount, c.baseline ? c.baseline.personCount : 0)));
+    const sx = v => L + (W - L - R) * v / max, sy = v => H - B - (H - T - B) * v / max;
+    const s = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Personas detectadas frente al valor real, con y sin preproceso' });
+    const line = cssVar('--line'), muted = cssVar('--muted'), pre = cssVar('--pre'), base = cssVar('--base');
+    const step = Math.max(1, Math.ceil(max / 6));
+    for (let t = 0; t <= max; t += step) {
+      svg.append(s('line', { x1: sx(t), y1: sy(0), x2: sx(t), y2: sy(max), stroke: line }));
+      svg.append(s('line', { x1: sx(0), y1: sy(t), x2: sx(max), y2: sy(t), stroke: line }));
+      svg.append(s('text', { x: sx(t), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11, fill: muted }, t));
+      svg.append(s('text', { x: L - 8, y: sy(t) + 4, 'text-anchor': 'end', 'font-size': 11, fill: muted }, t));
+    }
+    svg.append(s('line', { x1: sx(0), y1: sy(0), x2: sx(max), y2: sy(max), stroke: muted, 'stroke-dasharray': '5 4' }));
+    svg.append(s('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: muted }, 'Valor real (personas)'));
+    svg.append(s('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: muted, transform: `rotate(-90 13 ${(T + H - B) / 2})` }, 'Detectado'));
+    // puntos coincidentes: se desplazan un poco para que se vean todos
+    const seen = {};
+    const jitter = key => { const n = seen[key] = (seen[key] || 0) + 1; return n === 1 ? [0, 0] : [((n - 1) % 3 - 1) * 7, -Math.floor((n - 1) / 3) * 7 - (n % 3 === 2 ? 0 : 3)]; };
+    for (const c of pts) {
+      const g = c.groundTruth.value;
+      if (c.baseline) {
+        const [dx, dy] = jitter('b' + g + '_' + c.baseline.personCount);
+        const r = s('rect', { x: sx(g) - 5 + dx, y: sy(c.baseline.personCount) - 5 + dy, width: 10, height: 10, fill: 'none', stroke: base, 'stroke-width': 2 });
+        r.append(s('title', {}, `Sin preproceso: ${c.baseline.personCount} detectadas, ${g} reales`));
+        svg.append(r);
+      }
+      const [dx, dy] = jitter('p' + g + '_' + c.personCount);
+      const dot = s('circle', { cx: sx(g) + dx, cy: sy(c.personCount) + dy, r: c.captureId === selected ? 7 : 5, fill: pre,
+        stroke: c.captureId === selected ? cssVar('--ink') : 'none', 'stroke-width': 2, style: 'cursor:pointer' });
+      dot.append(s('title', {}, `Con preproceso: ${c.personCount} detectadas, ${g} reales`));
+      dot.addEventListener('click', () => select(c.captureId));
+      svg.append(dot);
+    }
+    box.append(svg);
+  }
+
+  function renderTable() {
+    const tb = $('rows'); tb.replaceChildren();
+    $('empty').hidden = data.captures.length > 0;
+    $('tableTitle').textContent = data.rows > data.returned
+      ? `Capturas · se muestran las ${data.returned} más recientes de ${data.rows}`
+      : `Capturas · ${data.rows}`;
+    for (const c of data.captures) {
+      const m = c.metrics || {}, tr = el('tr', { tabindex: '0', 'aria-selected': String(c.captureId === selected) });
+      const err = c.countError ? c.countError.signedError : null;
+      const cells = [
+        [localTime(c.receivedAt)], [c.model || '–'], [envName(c)],
+        [int(c.personCount)], [c.groundTruth && c.groundTruth.value != null ? int(c.groundTruth.value) : '–'],
+        [err == null ? '–' : signed(err), err == null ? '' : (err === 0 ? 'ok' : 'ko')],
+        [c.baseline ? int(c.baseline.personCount) : '–'],
+        [num(m.pipelineMs)], [num(m.modelMs)], [num(m.totalMs)], [num(m.memoryUsedPct, 2)], [num(m.cpuUsedPct)],
+      ];
+      for (const [text, cls] of cells) tr.append(el('td', cls ? { class: cls } : {}, text));
+      if (c.groundTruth && c.groundTruth.method === 'corrected') {
+        const o = c.groundTruth.originalValue;
+        tr.children[4].append(' ', el('span', { class: 'mark', title: 'Valor corregido en el panel. Original: ' + (o == null ? 'sin dato' : o) }, '✎'));
+      }
+      const acts = el('td', { class: 'acts' });
+      acts.append(iconButton('edit', 'Corregir el valor real de esta captura', () => openEdit(c)),
+                  iconButton('image', 'Ver la imagen de esta captura', () => openViewer(c)));
+      tr.append(acts);
+      const pick = () => select(c.captureId);
+      tr.addEventListener('click', pick);
+      tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      tb.append(tr);
+    }
+  }
+
+  function select(id) {
+    selected = id;
+    followLatest = !!(data.captures[0] && data.captures[0].captureId === id);
+    renderCapture(); renderScatter(); renderTable();
+  }
+
+  function render() {
+    const ids = data.captures.map(c => c.captureId);
+    if (followLatest || !ids.includes(selected)) { selected = ids[0] || null; followLatest = true; }
+    renderKpis(); renderScatter(); renderTable();
+    // las imágenes solo se recargan si cambia la captura mostrada o su valor real
+    if (captureKey() !== shownKey || !$('rawFrame').querySelector('img')) renderCapture();
+  }
+
+  // ---------- corregir el valor real
+  let editing = null;
+  function openEdit(c) {
+    editing = c;
+    const real = c.groundTruth && c.groundTruth.value != null ? c.groundTruth.value : null;
+    $('editInfo').textContent = `Captura del ${localTime(c.receivedAt)} · ${c.model || 'modelo desconocido'} · ` +
+      `detectadas ${c.personCount} · valor real actual: ${real == null ? 'sin dato' : real}. ` +
+      'El valor original se conserva y los errores se recalculan.';
+    $('editValue').value = real == null ? '' : real;
+    $('editErr').textContent = '';
+    $('editSave').disabled = false;
+    $('edit').showModal();
+    $('editValue').select();
+  }
+  $('editCancel').addEventListener('click', () => $('edit').close());
+  $('editForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const value = Number($('editValue').value);
+    if ($('editValue').value.trim() === '' || !Number.isInteger(value) || value < 0 || value > 9999) {
+      $('editErr').textContent = 'Escribe un número entero entre 0 y 9999.'; return;
+    }
+    $('editSave').disabled = true;
+    try {
+      await request('/corrections', null, { captureId: editing.captureId, value });
+      $('edit').close();
+      selected = editing.captureId; followLatest = false;
+      await refresh();
+    } catch (e) {
+      $('editErr').textContent = e.message;
+      $('editSave').disabled = false;
+    }
+  });
+
+  // ---------- ver la imagen en grande
+  let viewing = null;
+  function drawViewer() {
+    const c = viewing; if (!c) return;
+    const pre = document.querySelector('input[name=vkind]:checked').value === 'pre';
+    const url = pre ? c.processedImageUrl : c.imageUrl;
+    const dets = !$('vBoxes').checked ? [] : pre ? c.detections : (c.baseline ? c.baseline.detections : (c.processedImageUrl ? [] : c.detections));
+    const frame = $('viewFrame'); frame.replaceChildren();
+    if (!url) { frame.append(el('div', { class: 'none' }, pre ? 'Esta captura no lleva imagen preprocesada.' : 'Imagen no disponible.')); return; }
+    const inner = el('div', { class: 'inner' });
+    const img = el('img', { alt: (pre ? 'Imagen preprocesada' : 'Imagen real') + ' de la captura del ' + localTime(c.receivedAt) });
+    const canvas = el('canvas', { 'aria-hidden': 'true' });
+    img.addEventListener('load', () => drawBoxes(canvas, img, dets, cssVar(pre ? '--pre' : '--base')));
+    img.addEventListener('error', () => frame.replaceChildren(el('div', { class: 'none' }, 'El enlace de la imagen ha caducado. Cierra, pulsa «Actualizar ahora» y vuelve a abrirla.')));
+    inner.append(img, canvas); frame.append(inner);
+    img.src = url;
+  }
+  function openViewer(c) {
+    viewing = c;
+    document.querySelector('input[name=vkind][value=raw]').checked = true;
+    $('vBoxes').checked = false;
+    $('viewTitle').textContent = 'Captura del ' + localTime(c.receivedAt);
+    const real = c.groundTruth && c.groundTruth.value != null ? c.groundTruth.value : 'sin dato';
+    $('viewInfo').textContent = `${c.model || 'modelo desconocido'} · ${envName(c)} · detectadas ${c.personCount} · valor real ${real}` +
+      (c.imageWidth ? ` · ${c.imageWidth} × ${c.imageHeight} px` : '');
+    drawViewer();
+    $('viewer').showModal();
+  }
+  for (const r of document.querySelectorAll('input[name=vkind]')) r.addEventListener('change', drawViewer);
+  $('vBoxes').addEventListener('change', drawViewer);
+  $('viewClose').addEventListener('click', () => $('viewer').close());
+  $('viewer').addEventListener('click', ev => { if (ev.target === $('viewer')) $('viewer').close(); });
+
+  // ---------- eventos
+  $('refresh').addEventListener('click', refresh);
+  $('every').addEventListener('change', schedule);
+  for (const id of ['from', 'to', 'fModel', 'fEnv']) $(id).addEventListener('change', () => { followLatest = true; refresh(); });
+
+  $('csv').addEventListener('click', async () => {
+    if (!cfg.api || !cfg.key) { $('openCfg').click(); return; }
+    const panel = $('csvPanel'); panel.hidden = false; panel.replaceChildren('Generando los ficheros…');
+    try {
+      const r = await call({ from: $('from').value, to: $('to').value, delimiter: ';', decimalComma: 'true', ...filters() });
+      panel.replaceChildren('CSV listos' + (filtered() ? ' con los filtros actuales' : '') + ' (separador «;», coma decimal). Los enlaces caducan en una hora: ');
+      panel.append(el('a', { href: r.csvUrl }, 'capturas (' + r.rows + ' filas)'), el('a', { href: r.summaryCsvUrl }, 'resumen'));
+    } catch (e) { panel.hidden = true; notice(e.message); }
+  });
+
+  const dlg = $('cfg');
+  $('openCfg').addEventListener('click', () => { $('fApi').value = cfg.api; $('fKey').value = cfg.key; $('cfgErr').textContent = ''; dlg.showModal(); });
+  $('cfgCancel').addEventListener('click', () => dlg.close());
+  $('cfgForm').addEventListener('submit', ev => {
+    const api = $('fApi').value.trim();
+    if (!/^https:\/\//i.test(api)) { ev.preventDefault(); $('cfgErr').textContent = 'La URL debe empezar por https://'; return; }
+    cfg = { api, key: $('fKey').value.trim() };
+    saveCfg(); followLatest = true; refresh();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+  // ---------- arranque
+  loadCfg();
+  $('from').value = $('to').value = todayUtc();
+  schedule();
+  if (cfg.api && cfg.key) refresh(); else dlg.showModal();
+})();
+</script>
+</body>
+</html>
