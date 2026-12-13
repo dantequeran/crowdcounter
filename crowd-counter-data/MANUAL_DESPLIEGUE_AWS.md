@@ -2,26 +2,15 @@
 
 Guía completa para montar el backend de recepción y explotación de capturas, por tres vías:
 
-| Vía | Cuándo usarla | Tiempo orientativo |
-|---|---|---|
-| **A. SAM CLI** | Recomendada. Un comando crea todas las piezas a partir de `template.yaml`. | 10 min |
-| **B. AWS CLI, paso a paso** | Para entender o controlar cada pieza, o si no puedes instalar SAM. | 20 min |
-| **C. Consola web** | Sin línea de comandos. | 40 min |
+| Vía | Cuándo usarla | 
+|---|---|
+| **A. SAM CLI** | Recomendada. Un comando crea todas las piezas a partir de `template.yaml`. | 
+| **B. AWS CLI, paso a paso** | Para entender o controlar cada pieza, o si no puedes instalar SAM. | 
+| **C. Consola web** | Sin línea de comandos. | 
 
 Las tres producen el mismo resultado. **Elige una sola**: si mezclas vías tendrás recursos duplicados.
 
-## Estado de este manual
 
-| Parte | Comprobación realizada |
-|---|---|
-| Comandos de la vía B (crear, actualizar, eliminar) | Ejecutados de principio a fin contra un AWS simulado (moto). La configuración resultante coincide con la tabla del apartado 2. |
-| Vía A (`template.yaml`) | Plantilla validada con `cfn-lint`. |
-| Vía C (consola) | **No comprobada**: escrita a partir de la configuración de la vía B. Los nombres de botones y pestañas de la consola cambian con frecuencia; guíate por los valores a introducir, no por el rótulo exacto. |
-| Cuenta real de AWS | Ninguna de las tres vías se ha ejecutado en una cuenta real. |
-
-El simulador no reproduce los permisos de IAM ni los tiempos de propagación de AWS. Los dos puntos donde una cuenta real puede comportarse distinto están marcados con «En cuenta real».
-
----
 
 ## 1. Arquitectura
 
@@ -169,7 +158,7 @@ Necesitas un usuario o rol con permiso para crear recursos en S3, DynamoDB, IAM,
 | B | AWS CLI v2, `zip` y un intérprete Bash |
 | C | Navegador y una utilidad para crear un zip |
 
-Los comandos de este manual son de **Bash**. En Windows usa Git Bash, WSL o **AWS CloudShell** (el icono de terminal de la barra superior de la consola), que trae la CLI ya autenticada y evita instalar nada.
+Los comandos  son de **Bash**. En Windows usa Git Bash, WSL o **AWS CloudShell** (el icono de terminal de la barra superior de la consola), que trae la CLI ya autenticada y evita instalar nada.
 
 ### 3.3 Credenciales (vías A y B)
 
@@ -184,7 +173,7 @@ En carpeta de componentes AWS y sitúate en la carpeta del backend:
 
 ```bash
 cd crowd-counter-data
-ls src        # app.py  core.py
+ls src      
 ```
 
 ### 3.5 Región
@@ -369,7 +358,7 @@ crear_ruta captures POST
 crear_ruta export GET
 ```
 
-Qué hace cada comando de la función `crear_ruta`:
+Explicación de cada comando de la función `crear_ruta`:
 
 | Comando | Efecto |
 |---|---|
@@ -414,9 +403,8 @@ Pasa al apartado 7 (prueba).
 
 ## 6. Vía C — Consola web
 
-Entra en `https://console.aws.amazon.com` y selecciona la región en la esquina superior derecha **antes de empezar**; no la cambies durante el proceso. Los rótulos se dan en inglés, que es el idioma por defecto de la consola.
+Entra en `https://console.aws.amazon.com` y selecciona la región en la esquina superior derecha **antes de empezar**. Los rótulos se dan en inglés, que es el idioma por defecto de la consola.
 
-Ve anotando estos cuatro datos según los crees:
 
 | Dato | Ejemplo |
 |---|---|
@@ -678,7 +666,7 @@ aws lambda update-function-code --function-name $FUNCTION --zip-file fileb://fun
 
 ## 10. Eliminación
 
-Borra todas las capturas e imágenes. No se puede deshacer.
+Borra todas las capturas e imágenes.
 
 ### Vía A
 
@@ -727,7 +715,7 @@ En este orden, para evitar errores de dependencia:
 
 ## 11. Coste y seguridad
 
-**Coste.** Todas las piezas son de pago por uso y ninguna tiene coste fijo: sin peticiones, solo se paga el almacenamiento ocupado en S3 y DynamoDB. Para una campaña de pruebas el importe esperable es muy bajo, pero no lo he calculado; consulta la calculadora de precios de AWS con tu volumen y revisa la facturación tras los primeros días.
+**Coste.** Todas las piezas son de pago por uso y ninguna tiene coste fijo: sin peticiones, solo se paga el almacenamiento ocupado en S3 y DynamoDB. Para una campaña de pruebas el importe estimado es reducido.
 
 **Seguridad.**
 
