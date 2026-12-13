@@ -1,0 +1,10 @@
+Copia aquí hasta 15 imágenes (JPG o PNG) con personas y ejecuta CrowdCounter > Generar escenas.
+
+Para que la simulación conozca el valor real de cada imagen, termina el nombre con
+guion bajo y el número de personas:
+
+    plaza_07.jpg     -> 7 personas
+    pasillo_00.jpg   -> ninguna (control negativo)
+    grupo.jpg        -> número desconocido (se pedirá a mano)
+
+Las imágenes se asignan a los cuadros por orden alfabético.

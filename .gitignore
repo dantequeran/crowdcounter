@@ -1,0 +1,14 @@
+# Unity: cache y ficheros generados (se regeneran al abrir el proyecto)
+/CrowdCounter/[Ll]ibrary/
+/CrowdCounter/[Tt]emp/
+/CrowdCounter/[Oo]bj/
+/CrowdCounter/[Ll]ogs/
+/CrowdCounter/[Uu]ser[Ss]ettings/
+/CrowdCounter/.utmp/
+/CrowdCounter/*.csproj
+/CrowdCounter/*.sln
+/CrowdCounter/*.slnx
+
+# Binarios de Android: se publican en GitHub Releases
+*.apk
+*.aab
