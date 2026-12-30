@@ -12,3 +12,7 @@
 # Binarios de Android: se publican en GitHub Releases
 *.apk
 *.aab
+
+# Carpetas locales que no se publican
+/analisis/
+/docs/
