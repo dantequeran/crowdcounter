@@ -109,20 +109,4 @@ Abre `dashboard/index.html` en el navegador e introduce la URL y la API key del 
 
 `analisis_crowd_counter_movil_vs_simulador.ipynb` analiza `crowd-counter_2026-12-04_2026-12-08.csv`: 68 capturas, de las que 64 son válidas, tomadas con las mismas imágenes en el simulador de PC y en el dispositivo Android, con los dos modelos.
 
-Conclusiones del notebook:
 
-| Pregunta | Resultado |
-|---|---|
-| ¿Cambia la precisión entre plataformas? | No se detecta diferencia, aunque la equivalencia tampoco queda demostrada. |
-| ¿Cambia la precisión entre YOLO26n y EdgeSAM? | No se detecta diferencia. |
-| ¿Reduce el error el preprocesado `cc-contrast-v1`? | No se detecta reducción. |
-| ¿Cambian tiempos y recursos? | El tiempo total es mayor en el dispositivo: unas 5 veces con YOLO26n y unas 19 con EdgeSAM. |
-
-| Grupo | Error absoluto medio (personas) | Tiempo total medio (ms) |
-|---|---|---|
-| Simulador · YOLO26n | 7,12 | 143 |
-| Simulador · EdgeSAM | 7,88 | 1.133 |
-| Dispositivo · YOLO26n | 7,81 | 774 |
-| Dispositivo · EdgeSAM | 8,80 | 21.014 |
-
-En las imágenes con más de 20 personas los dos modelos cuentan muy por debajo del valor real: el máximo detectado en todo el experimento es 12.
